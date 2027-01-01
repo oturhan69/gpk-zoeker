@@ -47,8 +47,14 @@ PLATE = re.compile(
     r"\b(?:[a-z]{2}[- ]?\d{3}[- ]?[a-z]|\d[- ]?[a-z]{3}[- ]?\d{2}|\d{2}[- ]?[a-z]{3}[- ]?\d|[a-z]{3}[- ]?\d{2}[- ]?[a-z])\b", re.I)
 tidy = lambda text: re.sub(r"\s*-+\s*", "-", text or "")
 
+# A spot for visitors, residents, staff or another fixed group is private too.
+GROUP = re.compile(r"bez(?:o|oe|eo|a)?e?k|bewoner|pati[eë]nt|cli[eë]nt|personeel|medewerk|werknemer|nachtdienst|klanten|\bgasten|\bleden\b|huurder|"
+                   r"vergunn?ing\s*houder|ontheffing|standplaats(?! ambulante)|\bB\.V\.|tolbrug|ten behoeve van|"
+                   r"\bt\.?\s?b\.?\s?v\b(?!\.?\s*(?:gehandicapten|invaliden|minder))", re.I)
+for_group = lambda signs: any(GROUP.search(s.get("text") or "") for s in signs)
+
 def reserved_by_text(signs):
-    return any(s["type"] == "KEN" or PLATE.search(tidy(s.get("text"))) for s in signs)
+    return any(s["type"] == "KEN" or PLATE.search(tidy(s.get("text"))) for s in signs) or for_group(signs)
 
 # The text data often has no plate where the sign picture shows one. NDW draws every plate as the
 # same dummy number, which is recognised by comparing with a cut-out of it (kenteken.png).
@@ -146,6 +152,11 @@ for f in feats:
 private = json.load(open(OUT + "/scripts/prive.json"))
 is_private = lambda lat, lon: any(math.hypot((p["lat"] - lat) * 111200, (p["lon"] - lon) * 68000) < 25 for p in private)
 spots = [s for s in spots if not is_private(s[0], s[1])]
+# Bare signs right next to a group-only sign mark bays of the same private car park.
+groups = [(f["geometry"]["coordinates"], f["properties"].get("roadName") or "onbekende weg")
+          for f in feats if for_group(f["properties"].get("textSigns") or [])]
+near_group = lambda s: any(road == s[2] and math.hypot((s[0] - c[1]) * 111200, (s[1] - c[0]) * 68000) < 15 for c, road in groups)
+spots = [s for s in spots if s[4] not in ("", "zie de afbeelding") or not near_group(s)]
 previous = OUT + "/data/plekken.json"
 if os.path.exists(previous):
     assert len(spots) > 0.9 * len(json.load(open(previous))), "public spots dropped more than 10%, check the source"

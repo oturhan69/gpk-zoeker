@@ -54,7 +54,7 @@ a{color:inherit}
 <div id="msg" role="status"></div>
 <div id="choices"></div>
 <div id="out"></div>
-<p class="foot"><strong>Controleer altijd het bord en onderbord.</strong> Plekken op kenteken zijn weggefilterd op basis van de tekst en de afbeelding van het bord; dat kan fout gaan. Niet elk bord is vastgelegd en sommige waarnemingen zijn jaren oud. Bij een tijdslimiet leg je ook je parkeerschijf neer. Afstanden zijn hemelsbreed.<br>
+<p class="foot"><strong>Controleer altijd het bord en onderbord.</strong> Plekken op kenteken of alleen voor bezoekers, bewoners of een andere vaste groep zijn weggefilterd op basis van de tekst en de afbeelding van het bord; dat kan fout gaan. Niet elk bord is vastgelegd en sommige waarnemingen zijn jaren oud. Bij een tijdslimiet leg je ook je parkeerschijf neer. Afstanden zijn hemelsbreed.<br>
 Borden: NDW verkeersborden (E6). Postcodes en straten: PDOK / BAG. Gegevens opgehaald op <span id="datum">onbekende datum</span>; ze worden maandelijks ververst.</p>
 </main>
 <script>
@@ -160,6 +160,7 @@ async function show(spots,points,label,exact,origin){
     add('p','± '+(r.d<1000?Math.round(r.d/10)*10+' m':(r.d/1000).toFixed(1).replace('.',',')+' km')+' hemelsbreed');
     const stay=duration(r);add('p',stay.text).className='stay';
     if(stay.extra)add('p','Onderbord: '+r.note);
+    if(/opladen|elektrisch/i.test(r.note))add('p','Let op: alleen voor elektrische voertuigen').className='stay';
     if(!r.photo)add('p','Niet gecontroleerd op kenteken: er is geen afbeelding van dit bord.');
     if(r.seen)add('p','Bord voor het laatst waargenomen in '+r.seen+'.');
     const pos=r.at[0]+','+r.at[1],from=origin?encodeURIComponent(origin):'';
