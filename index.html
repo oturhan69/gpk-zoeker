@@ -48,7 +48,7 @@ a{color:inherit}
 <div id="choices"></div>
 <div id="out"></div>
 <p class="foot"><strong>Controleer altijd het bord en onderbord.</strong> Plekken op kenteken zijn uit de hoofdlijst gefilterd op basis van wat op het onderbord is herkend; dat kan fout gaan. Niet elk bord is vastgelegd en sommige waarnemingen zijn jaren oud. Bij een tijdslimiet leg je ook je parkeerschijf neer. Afstanden zijn hemelsbreed.<br>
-Borden: NDW verkeersborden (E6). Postcodes en straten: PDOK / BAG. Opgehaald op 1 januari 2027.</p>
+Borden: NDW verkeersborden (E6). Postcodes en straten: PDOK / BAG. Gegevens opgehaald op <span id="datum">onbekende datum</span>; ze worden maandelijks ververst.</p>
 </main>
 <script>
 const $=i=>document.getElementById(i);
@@ -60,6 +60,7 @@ const cache={};
 const load=n=>cache[n]||=fetch('data/'+n+'.json').then(r=>{if(!r.ok)throw new Error(n);return r.json()}).catch(e=>{delete cache[n];throw e});
 const option=(list,v)=>{const o=document.createElement('option');o.value=v;$(list).append(o)};
 let places;
+load('datum').then(d=>{$('datum').textContent=new Date(d).toLocaleDateString('nl-NL',{day:'numeric',month:'long',year:'numeric'})}).catch(()=>{});
 const ready=load('plaatsen').then(p=>{places=p;Object.keys(p).forEach(n=>option('places',n))});
 ready.catch(()=>{});
 const findPlace=v=>{const k=norm(v);if(!k)return null;const n=Object.keys(places);
