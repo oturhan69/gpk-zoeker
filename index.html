@@ -43,9 +43,9 @@ a{color:inherit}
 <h1>Gehandicaptenparkeren Nederland</h1>
 <form id="f">
 <p>Tik op de knop om vanaf je eigen locatie te zoeken, of vul eerst een bestemming in.</p>
-<label for="q">Straat of postcode</label>
-<input id="q" list="streets" placeholder="bijv. Voerman of 3813 VP" autocomplete="off">
-<label for="place">Plaats (niet nodig bij een postcode)</label>
+<label for="q">Straat, postcode of naam</label>
+<input id="q" list="streets" placeholder="bijv. Voerman of Bijenkorf Utrecht" autocomplete="off">
+<label for="place">Plaats (alleen nodig bij een straat)</label>
 <input id="place" list="places" placeholder="bijv. Amersfoort" autocomplete="off">
 <label class="check"><input type="checkbox" id="vanaf"> Gebruik dit adres als startpunt van de route</label>
 <button>Zoek parkeerplek</button>
@@ -55,7 +55,7 @@ a{color:inherit}
 <div id="choices"></div>
 <div id="out"></div>
 <p class="foot"><strong>Controleer altijd het bord en onderbord.</strong> Plekken op kenteken of alleen voor bezoekers, bewoners of een andere vaste groep zijn weggefilterd op basis van de tekst en de afbeelding van het bord; dat kan fout gaan. Niet elk bord is vastgelegd en sommige waarnemingen zijn jaren oud. Bij een tijdslimiet leg je ook je parkeerschijf neer. Afstanden zijn hemelsbreed.<br>
-Borden: NDW verkeersborden (E6). Amsterdam: ook parkeervakken van de gemeente. Extra parkeerterreinen: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap-bijdragers</a>. Postcodes en straten: PDOK / BAG. Gegevens opgehaald op <span id="datum">onbekende datum</span>; ze worden maandelijks ververst.</p>
+Borden: NDW verkeersborden (E6). Amsterdam: ook parkeervakken van de gemeente. Extra parkeerterreinen: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap-bijdragers</a>. Postcodes en straten: PDOK / BAG. Namen en omschrijvingen worden opgezocht bij OpenStreetMap (Photon en Nominatim); wat je intikt gaat dan daarheen. Gegevens opgehaald op <span id="datum">onbekende datum</span>; ze worden maandelijks ververst.</p>
 </main>
 <script>
 const $=i=>document.getElementById(i);
@@ -70,7 +70,8 @@ let places;
 load('datum').then(d=>{$('datum').textContent=new Date(d).toLocaleDateString('nl-NL',{day:'numeric',month:'long',year:'numeric'})}).catch(()=>{});
 const ready=load('plaatsen').then(p=>{places=p;Object.keys(p).forEach(n=>option('places',n))});
 ready.catch(()=>{});
-const findPlace=v=>{const k=norm(v);if(!k)return null;const n=Object.keys(places);
+const ALIAS={denhaag:'sgravenhage',denbosch:'shertogenbosch'};
+const findPlace=v=>{const k=ALIAS[norm(v)]||norm(v);if(!k)return null;const n=Object.keys(places);
   return n.find(x=>norm(x)===k)||(n.filter(x=>norm(x).startsWith(k)).length===1?n.find(x=>norm(x).startsWith(k)):null)};
 async function streetsOf(place){
   const all={};
@@ -95,7 +96,57 @@ function duration(r){
   if(!r.note||/^(algemee?n|\d\s*x)$/i.test(r.note))return {text:'Geen tijdslimiet op het bord',extra:!!r.note};
   return {text:'Geen maximale duur herkend, lees het onderbord',extra:true};
 }
+// Names and descriptions (a garage, shop, hospital, "centrum Almere") are looked up in OpenStreetMap.
+const STOPS=/^(bus_stop|platform|stop_position|tram_stop)$/;
+const ask=async url=>{const r=await fetch(url,{signal:AbortSignal.timeout(12000)});if(!r.ok)throw new Error(r.status);return r.json()};
+async function photon(q){
+  const d=await ask('https://photon.komoot.io/api/?limit=15&bbox=3.2,50.7,7.3,53.6&q='+encodeURIComponent(q));
+  return d.features.map(f=>({p:f.properties,at:[f.geometry.coordinates[1],f.geometry.coordinates[0]]}))
+    .filter(x=>x.p.countrycode==='NL'&&x.p.osm_key!=='highway'&&!STOPS.test(x.p.osm_value))
+    .map(({p,at})=>({at,name:p.osm_value==='station'&&!/station/i.test(p.name)?'Station '+p.name:p.name||p.street||'',street:p.street||'',town:p.city||p.district||'',towns:[p.city,p.district,p.locality].filter(Boolean)}));
+}
+async function nominatim(q){
+  const d=await ask('https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&countrycodes=nl&limit=10&q='+encodeURIComponent(q));
+  return d.filter(x=>x.category!=='highway'&&!STOPS.test(x.type)).map(x=>{const a=x.address||{};
+    return {at:[+x.lat,+x.lon],name:x.name||x.display_name.split(',')[0],street:a.road||'',town:a.city||a.town||a.village||'',
+            towns:[a.city,a.town,a.village,a.suburb,a.municipality].filter(Boolean)}});
+}
+// "bijenkorf utrecht" -> name "bijenkorf" in the town Utrecht.
+function splitPlace(text,field){
+  const w=text.split(/[\s,]+/);
+  for(let n=Math.min(3,w.length-1);n>0;n--){
+    const k=norm(w.slice(-n).join(' ')),hit=Object.keys(places).find(x=>norm(x)===k);
+    if(hit)return [w.slice(0,-n).join(' '),hit];
+  }
+  const p=field&&findPlace(field);
+  return p?[text,p]:[field?text+' '+field:text,null];
+}
+const bare=t=>norm(t.replace(/^(de|het)\s+/i,''));
+async function lookup(text,field){
+  let [name,place]=splitPlace(text,field),failed=false,elsewhere=[];
+  name=name.replace(/\bq[\s-]*park\b/i,'q-park');
+  const tries=[name];if(/eij/i.test(name))tries.push(name.replace(/eij/gi,'ij')); // "beijenkorf"
+  const pick=(list,t)=>{
+    const exact=list.filter(x=>bare(x.name)===bare(t));
+    if(exact.length&&exact.every(x=>dist(x.at,exact[0].at)<300))list=[exact[0]];
+    const unique=[];
+    for(const c of list)if(!unique.some(u=>dist(u.at,c.at)<300))unique.push(c);
+    return unique.slice(0,5).map(c=>({at:c.at,label:[c.name,c.town].filter((v,i,a)=>v&&a.indexOf(v)===i).join(', '),street:c.street}));
+  };
+  for(const t of tries)for(const service of [photon,nominatim]){
+    let list=[];
+    try{list=await service(place?t+' '+place:t)}catch(e){failed=true}
+    const here=place?list.filter(x=>x.towns.some(v=>norm(v)===norm(place))):list;
+    if(here.length)return {found:pick(here,t),failed};
+    if(!elsewhere.length)elsewhere=pick(list,t);
+  }
+  return {found:elsewhere,failed};
+}
 let run=0;
+async function go(me,target,exact){
+  const spots=await load('plekken');if(me!==run)return;
+  show(spots,target.points,target.label,exact,$('vanaf').checked?target.address+', Nederland':null);
+}
 async function search(){
   const me=++run,raw=$('q').value.trim(),where=$('place').value;
   $('choices').textContent='';$('out').textContent='';
@@ -104,33 +155,43 @@ async function search(){
   try{
     await ready;
     const pc=raw.match(/^(\d{4})\s*([a-z]{2})\b[\s,]*(\d+\s*[a-z]?\b)?/i);
-    let points,label,address;
     if(pc){
       const code=pc[2].toUpperCase(),key=pc[1].slice(2)+code;
       const chunk=await load('pc'+pc[1].slice(0,2)).catch(()=>({}));
+      let target;
       for(const k in chunk){const hit=chunk[k].find(p=>p[0]===key);
-        if(hit){points=[ll(hit)];const [pl,st]=k.split('|');label=st+', '+pc[1]+' '+code+' '+pl;address=(pc[3]?st+' '+pc[3]+', ':'')+pc[1]+' '+code+' '+pl;break}}
+        if(hit){const [pl,st]=k.split('|');target={points:[ll(hit)],label:st+', '+pc[1]+' '+code+' '+pl,address:(pc[3]?st+' '+pc[3]+', ':'')+pc[1]+' '+code+' '+pl};break}}
       if(me!==run)return;
-      if(!points){say('Deze postcode ken ik niet.');return}
-    }else{
-      const m=raw.match(/^(.*?)(?:,\s*(.*))?$/);
-      const number=/\s+(\d+\s*[a-z]?([-\s]\w+)?)$/i,street=m[1].replace(number,''),nr=(m[1].match(number)||[])[1];
-      const typed=m[2]||where,place=findPlace(typed);
-      if(!place){
-        const k=norm(typed);
-        say(k?'Welke plaats bedoel je?':'Vul ook de plaats in.');
-        if(k)choose(Object.keys(places).filter(x=>norm(x).includes(k)),n=>{$('place').value=n;$('q').value=m[1];search()});
-        return}
-      const all=await streetsOf(place);if(me!==run)return;
-      const k=norm(street);let hit=Object.keys(all).filter(n=>norm(n)===k);
-      if(!hit.length)hit=Object.keys(all).filter(n=>norm(n).includes(k));
-      if(hit.length!==1){
-        say(hit.length?'Welke straat bedoel je?':'Deze straat ken ik niet in '+place+'.');
-        choose(hit,n=>{$('q').value=n+(nr?' '+nr:'');$('place').value=place;search()});return}
-      points=all[hit[0]].map(ll);label=hit[0]+', '+place;address=hit[0]+(nr?' '+nr:'')+', '+place;
+      if(!target){say('Deze postcode ken ik niet.');return}
+      await go(me,target,true);return;
     }
-    const spots=await load('plekken');if(me!==run)return;
-    show(spots,points,label,!!pc,$('vanaf').checked?address+', Nederland':null);
+    const m=raw.match(/^(.*?)(?:,\s*(.*))?$/);
+    const number=/\s+(\d+\s*[a-z]?([-\s]\w+)?)$/i,street=m[1].replace(number,''),nr=(m[1].match(number)||[])[1];
+    const typed=m[2]||where,place=findPlace(typed),k=norm(street);
+    const all=place?await streetsOf(place):{};if(me!==run)return;
+    const streetTarget=n=>({points:all[n].map(ll),label:n+', '+place,address:n+(nr?' '+nr:'')+', '+place});
+    const same=Object.keys(all).find(n=>norm(n)===k);
+    if(same){await go(me,streetTarget(same),false);return}
+    const near=norm(typed),likePlaces=!place&&near?Object.keys(places).filter(x=>norm(x).includes(near)):[];
+    const askPlace=()=>{say('Welke plaats bedoel je?');choose(likePlaces,n=>{$('place').value=n;$('q').value=m[1];search()})};
+    if(likePlaces.length){askPlace();return}
+    if(!place&&nr){say('Vul ook de plaats in.');return} // a house number means a street
+    // Not a street we know: it may be a name or a description.
+    const {found,failed}=await lookup(raw,where);if(me!==run)return;
+    const streets=Object.keys(all).filter(n=>k&&norm(n).includes(k)).map(n=>({...streetTarget(n),exact:false}));
+    // Next to matching streets, only a name that is exactly what was typed is worth offering.
+    const options=[...streets,...found.filter(f=>!streets.length||bare(f.label.split(',')[0])===k)
+      .map(f=>({points:[f.at],label:f.label,address:f.label,street:f.street,exact:true}))];
+    options.forEach(o=>{o.button=o.street&&norm(o.street)!==norm(o.label.split(',')[0])?o.label+' ('+o.street+')':o.label});
+    // One word without a town is usually a street name, so never jump straight to a namesake.
+    const unsure=!splitPlace(raw,where)[1]&&!/[\s,]/.test(raw);
+    if(options.length===1&&!unsure){await go(me,options[0],options[0].exact);return}
+    if(options.length){
+      say(unsure?'Zoek je een straat? Vul dan ook de plaats in. Of kies:':'Welke bedoel je?');
+      choose(options.map(o=>o.button),n=>{const o=options.find(x=>x.button===n);$('choices').textContent='';go(++run,o,o.exact)});
+      return}
+    say(failed?'Zoeken op naam lukt nu niet. Probeer een straat met plaats, of een postcode.'
+      :unsure?'Vul ook de plaats in.':'Niet gevonden'+(place?' in '+place:'')+'. Probeer een andere naam, een straat met plaats, of een postcode.');
   }catch(e){if(me===run)say('De gegevens konden niet geladen worden. Controleer je verbinding en probeer opnieuw.')}
 }
 function locate(me){
