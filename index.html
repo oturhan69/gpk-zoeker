@@ -147,6 +147,7 @@ async function show(spots,points,label,exact,origin){
     add('h2',tag+'. '+r.road+(r.town?', '+r.town:''));
     add('p','± '+(r.d<1000?Math.round(r.d/10)*10+' m':(r.d/1000).toFixed(1).replace('.',',')+' km')+' hemelsbreed');
     if(r.note)add('p','Onderbord: '+r.note);
+    if(!r.photo)add('p','Niet gecontroleerd op kenteken: er is geen afbeelding van dit bord.');
     if(r.seen)add('p','Bord voor het laatst waargenomen in '+r.seen+'.');
     const pos=r.at[0]+','+r.at[1],from=origin?encodeURIComponent(origin):'';
     for(const [t,u] of [['Navigeer (Google Maps)','https://www.google.com/maps/dir/?api=1&travelmode=driving&destination='+pos+(from&&'&origin='+from)],
