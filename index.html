@@ -22,6 +22,8 @@ h1{font-size:24px;margin:4px 0 12px}
 label{display:block;font-weight:600;margin:10px 0 4px}
 input{width:100%;font:inherit;padding:12px;border:2px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg)}
 button,a.nav{font:inherit;font-weight:600;border:0;border-radius:10px;padding:12px 16px;background:var(--acc);color:#fff;cursor:pointer;text-decoration:none;display:inline-block}
+.check{display:flex;gap:10px;align-items:center;font-weight:400;margin-top:12px}
+.check input{width:24px;height:24px;flex:none}
 form button{margin-top:12px;width:100%}
 #msg{color:var(--mut);min-height:1.4em;margin:10px 0}
 #choices button{margin:0 8px 8px 0;background:var(--card);color:var(--fg);border:1px solid var(--line)}
@@ -29,7 +31,6 @@ svg{width:100%;height:auto;display:block;border:1px solid var(--line);border-rad
 .card{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:12px;margin-top:12px}
 .card h2{font-size:19px;margin:0 0 4px}
 .card p{margin:2px 0}
-.card.unsure{border-style:dashed;background:transparent}
 button.more{width:100%;margin-top:12px}
 .card a.nav{margin:8px 8px 0 0}
 a{color:inherit}
@@ -45,13 +46,14 @@ a{color:inherit}
 <input id="q" list="streets" placeholder="bijv. Voerman of 3813 VP" autocomplete="off">
 <label for="place">Plaats (niet nodig bij een postcode)</label>
 <input id="place" list="places" placeholder="bijv. Amersfoort" autocomplete="off">
+<label class="check"><input type="checkbox" id="vanaf"> Gebruik dit adres als startpunt van de route</label>
 <button>Zoek parkeerplek</button>
 </form>
 <datalist id="places"></datalist><datalist id="streets"></datalist>
 <div id="msg" role="status"></div>
 <div id="choices"></div>
 <div id="out"></div>
-<p class="foot"><strong>Controleer altijd het bord en onderbord.</strong> Plekken op kenteken zijn uit de hoofdlijst gefilterd op basis van wat op het onderbord is herkend; dat kan fout gaan. Niet elk bord is vastgelegd en sommige waarnemingen zijn jaren oud. Bij een tijdslimiet leg je ook je parkeerschijf neer. Afstanden zijn hemelsbreed.<br>
+<p class="foot"><strong>Controleer altijd het bord en onderbord.</strong> Plekken op kenteken zijn weggefilterd op basis van de tekst op het bord; dat kan fout gaan. Niet elk bord is vastgelegd en sommige waarnemingen zijn jaren oud. Bij een tijdslimiet leg je ook je parkeerschijf neer. Afstanden zijn hemelsbreed.<br>
 Borden: NDW verkeersborden (E6). Postcodes en straten: PDOK / BAG. Gegevens opgehaald op <span id="datum">onbekende datum</span>; ze worden maandelijks ververst.</p>
 </main>
 <script>
@@ -89,34 +91,34 @@ async function search(){
   say('Bezig met zoeken…');
   try{
     await ready;
-    const pc=raw.match(/^(\d{4})\s*([a-z]{2})\b/i);
-    let points,label;
+    const pc=raw.match(/^(\d{4})\s*([a-z]{2})\b[\s,]*(\d+\s*[a-z]?\b)?/i);
+    let points,label,address;
     if(pc){
       const code=pc[2].toUpperCase(),key=pc[1].slice(2)+code;
       const chunk=await load('pc'+pc[1].slice(0,2)).catch(()=>({}));
       for(const k in chunk){const hit=chunk[k].find(p=>p[0]===key);
-        if(hit){points=[ll(hit)];const [pl,st]=k.split('|');label=st+', '+pc[1]+' '+code+' '+pl;break}}
+        if(hit){points=[ll(hit)];const [pl,st]=k.split('|');label=st+', '+pc[1]+' '+code+' '+pl;address=(pc[3]?st+' '+pc[3]+', ':'')+pc[1]+' '+code+' '+pl;break}}
       if(me!==run)return;
       if(!points){say('Deze postcode ken ik niet.');return}
     }else{
       const m=raw.match(/^(.*?)(?:,\s*(.*))?$/);
-      const street=m[1].replace(/\s+\d+\s*[a-z]?([-\s]\w+)?$/i,'');
+      const number=/\s+(\d+\s*[a-z]?([-\s]\w+)?)$/i,street=m[1].replace(number,''),nr=(m[1].match(number)||[])[1];
       const typed=m[2]||where,place=findPlace(typed);
       if(!place){
         const k=norm(typed);
         say(k?'Welke plaats bedoel je?':'Vul ook de plaats in.');
-        if(k)choose(Object.keys(places).filter(x=>norm(x).includes(k)),n=>{$('place').value=n;$('q').value=street;search()});
+        if(k)choose(Object.keys(places).filter(x=>norm(x).includes(k)),n=>{$('place').value=n;$('q').value=m[1];search()});
         return}
       const all=await streetsOf(place);if(me!==run)return;
       const k=norm(street);let hit=Object.keys(all).filter(n=>norm(n)===k);
       if(!hit.length)hit=Object.keys(all).filter(n=>norm(n).includes(k));
       if(hit.length!==1){
         say(hit.length?'Welke straat bedoel je?':'Deze straat ken ik niet in '+place+'.');
-        choose(hit,n=>{$('q').value=n;$('place').value=place;search()});return}
-      points=all[hit[0]].map(ll);label=hit[0]+', '+place;
+        choose(hit,n=>{$('q').value=n+(nr?' '+nr:'');$('place').value=place;search()});return}
+      points=all[hit[0]].map(ll);label=hit[0]+', '+place;address=hit[0]+(nr?' '+nr:'')+', '+place;
     }
-    const [spots,doubt]=await Promise.all([load('plekken'),load('onzeker')]);if(me!==run)return;
-    show(spots,doubt,points,label,!!pc);
+    const spots=await load('plekken');if(me!==run)return;
+    show(spots,points,label,!!pc,$('vanaf').checked?address+', Nederland':null);
   }catch(e){if(me===run)say('De gegevens konden niet geladen worden. Controleer je verbinding en probeer opnieuw.')}
 }
 function locate(me){
@@ -126,54 +128,47 @@ function locate(me){
   navigator.geolocation.getCurrentPosition(async g=>{
     if(me!==run)return;
     try{
-      const [spots,doubt]=await Promise.all([load('plekken'),load('onzeker')]);
-      if(me===run)show(spots,doubt,[[g.coords.latitude,g.coords.longitude]],'je locatie',true);
+      const spots=await load('plekken');
+      if(me===run)show(spots,[[g.coords.latitude,g.coords.longitude]],'je locatie',true);
     }catch(e){fail('De gegevens konden niet geladen worden.')}
   },e=>fail(e.code===1?'Je hebt geen toestemming gegeven voor je locatie.':'Je locatie kon niet worden bepaald.'),
   {enableHighAccuracy:true,timeout:15000,maximumAge:30000});
 }
-async function show(spots,doubt,points,label,exact){
+async function show(spots,points,label,exact,origin){
   const rank=list=>list.map(s=>{const at=[s[0],s[1]];let d=1e12,to;
     for(const p of points){const x=dist(p,at);if(x<d){d=x;to=p}}
     return {at,d,to,road:s[2],town:s[3],note:s[4],seen:s[5],photo:s[6]}}).sort((a,b)=>a.d-b.d);
   const ranked=rank(spots),res=ranked.slice(0,3);
-  // Only doubtful signs that are closer than the third public spot are worth a look.
-  const maybe=rank(doubt).filter(r=>r.d<res[res.length-1].d).slice(0,3);
-  say('Dichtstbij '+label+':'+(exact?'':' Met een postcode is het nauwkeuriger.'));
+  say('Dichtstbij '+label+':'+(exact?'':' Met een postcode is het nauwkeuriger.')+(origin?' De route start op '+origin.replace(', Nederland','')+'.':''));
   const out=$('out'),holder=document.createElement('div'),list=document.createElement('div');out.append(holder);
-  const card=(r,tag,unsure)=>{
-    const c=document.createElement('div');c.className=unsure?'card unsure':'card';
+  const card=(r,tag)=>{
+    const c=document.createElement('div');c.className='card';
     const add=(t,txt)=>{const e=document.createElement(t);e.textContent=txt;c.append(e);return e};
     add('h2',tag+'. '+r.road+(r.town?', '+r.town:''));
     add('p','± '+(r.d<1000?Math.round(r.d/10)*10+' m':(r.d/1000).toFixed(1).replace('.',',')+' km')+' hemelsbreed');
-    if(unsure)add('p','Onzeker, mogelijk op kenteken. Parkeer hier alleen als het bord dat toestaat.');
-    if(r.note)add('p',(unsure?'Herkende tekst: ':'Onderbord: ')+r.note);
+    if(r.note)add('p','Onderbord: '+r.note);
     if(r.seen)add('p','Bord voor het laatst waargenomen in '+r.seen+'.');
-    const pos=r.at[0]+','+r.at[1];
-    for(const [t,u] of [['Navigeer (Google Maps)','https://www.google.com/maps/dir/?api=1&travelmode=driving&destination='+pos],
-                        ['Apple Kaarten','https://maps.apple.com/?dirflg=d&daddr='+pos]]){
+    const pos=r.at[0]+','+r.at[1],from=origin?encodeURIComponent(origin):'';
+    for(const [t,u] of [['Navigeer (Google Maps)','https://www.google.com/maps/dir/?api=1&travelmode=driving&destination='+pos+(from&&'&origin='+from)],
+                        ['Apple Kaarten','https://maps.apple.com/?dirflg=d&daddr='+pos+(from&&'&saddr='+from)]]){
       const a=add('a',t);a.className='nav';a.href=u;a.target='_blank';a.rel='noopener'}
-    if(r.photo){const p=add('p',''),a=document.createElement('a');a.href='https://wegkenmerken.ndw.nu/api/images/'+r.photo;a.target='_blank';a.rel='noopener';a.textContent='Bekijk de foto van het bord';p.append(a)}
+    if(r.photo){const p=add('p',''),a=document.createElement('a');a.href='https://wegkenmerken.ndw.nu/api/images/'+r.photo;a.target='_blank';a.rel='noopener';a.textContent='Bekijk de afbeelding van het bord';p.append(a)}
     return c;
   };
-  res.forEach((r,i)=>list.append(card(r,String(i+1),false)));
+  res.forEach((r,i)=>list.append(card(r,String(i+1))));
   const more=document.createElement('button');more.type='button';more.className='more';more.textContent='Bezet? Toon de volgende plek';
   let redraw=()=>{};
   more.onclick=()=>{
     const r=ranked[res.length];res.push(r);
-    const c=card(r,String(res.length),false);list.append(c);redraw();c.scrollIntoView({behavior:'smooth',block:'start'});
+    const c=card(r,String(res.length));list.append(c);redraw();c.scrollIntoView({behavior:'smooth',block:'start'});
     if(res.length>=ranked.length)more.remove();
   };
   out.append(list,more);
-  if(maybe.length){
-    const h=document.createElement('h3');h.textContent='Dichtbij, maar onzeker';out.append(h);
-    maybe.forEach((r,i)=>out.append(card(r,'ABC'[i],true)));
-  }
-  redraw=()=>draw(holder,res,maybe,res[0].to,label);
+  redraw=()=>draw(holder,res,res[0].to,label);
   redraw();
 }
 let map;
-function draw(holder,res,maybe,dest,label){
+function draw(holder,res,dest,label){
   if(map){map.remove();map=null}
   holder.textContent='';
   if(!window.L)return; // the map library did not load; the list still works
@@ -185,12 +180,12 @@ function draw(holder,res,maybe,dest,label){
     {maxZoom:19,attribution:'Kaart: Kadaster / PDOK'}).addTo(map);
   const pin=(at,col,text,z)=>L.marker(at,{zIndexOffset:z,title:text,
     icon:L.divIcon({className:'',iconSize:[30,30],html:'<div class="pin" style="width:30px;height:30px;background:'+col+'">'+text+'</div>'})}).addTo(map);
-  maybe.forEach((r,i)=>pin(r.at,'#6b7280','ABC'[i],0));
   res.forEach((r,i)=>pin(r.at,'#0b57d0',String(i+1),100-i));
   pin(dest,'#c5221f','★',200);
-  map.fitBounds([dest,...res.map(r=>r.at),...maybe.map(r=>r.at)],{padding:[30,30],maxZoom:18});
+  map.fitBounds([dest,...res.map(r=>r.at)],{padding:[30,30],maxZoom:18});
 }
 $('f').addEventListener('submit',e=>{e.preventDefault();search()});
+$('vanaf').addEventListener('change',()=>{if($('out').firstChild&&$('q').value.trim())search()});
 const hot=window.claude?.hot;
 hot?.snapshot(()=>({q:$('q').value,p:$('place').value}));
 const start=d=>{if(d?.q){$('q').value=d.q;$('place').value=d.p||'';search()}};
