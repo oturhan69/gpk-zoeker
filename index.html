@@ -35,6 +35,10 @@ svg{width:100%;height:auto;display:block;border:1px solid var(--line);border-rad
 button.more{width:100%;margin-top:12px}
 .card a.nav{margin:8px 8px 0 0}
 a{color:inherit}
+.help{border:1px solid var(--line);border-radius:12px;margin-top:12px;padding:0 12px}
+.help summary{font-weight:600;padding:12px 0;cursor:pointer}
+.help h2{font-size:18px;margin:8px 0 4px}
+.help ul{margin:0;padding-left:20px}
 .foot{color:var(--mut);font-size:14px}
 </style>
 </head>
@@ -54,6 +58,29 @@ a{color:inherit}
 <div id="msg" role="status"></div>
 <div id="choices"></div>
 <div id="out"></div>
+<details class="help">
+<summary>Geen plek vrij? Hier mag je ook staan</summary>
+<h2>Wel, maximaal 3 uur met je parkeerschijf</h2>
+<ul>
+<li>Bij het bord ‘verboden te parkeren’ (E1)</li>
+<li>Langs een gele onderbroken streep</li>
+<li>Op een woonerf buiten de parkeervakken</li>
+</ul>
+<h2>Wel, zonder parkeerschijf</h2>
+<ul>
+<li>In een blauwe zone, zo lang als je wilt. Let op extra borden.</li>
+</ul>
+<h2>Niet</h2>
+<ul>
+<li>Bij een stopverbod (E2) of een gele doorgetrokken streep</li>
+<li>Op een plek voor vergunninghouders</li>
+<li>Op een plek met een kenteken dat niet van jou is</li>
+</ul>
+<h2>Betaald parkeren</h2>
+<p>Je kaart maakt parkeren niet overal gratis. Dat verschilt per gemeente, dus kijk bij de automaat of op de website van de gemeente.</p>
+<p>Sta nooit in de weg of gevaarlijk. Het bord ter plaatse gaat altijd voor.</p>
+<p class="foot">Bronnen: <a href="https://www.rijksoverheid.nl/onderwerpen/verkeersveiligheid/vraag-en-antwoord/waar-mag-ik-met-een-gehandicaptenparkeerkaart-parkeren" target="_blank" rel="noopener">Rijksoverheid</a> en <a href="https://www.utrecht.nl/wonen-en-leven/parkeren/gehandicapte/gebruiksaanwijzing-gehandicaptenparkeerkaart" target="_blank" rel="noopener">gemeente Utrecht</a>.</p>
+</details>
 <p class="foot"><strong>Controleer altijd het bord en onderbord.</strong> Plekken op kenteken of alleen voor bezoekers, bewoners of een andere vaste groep zijn weggefilterd op basis van de tekst en de afbeelding van het bord; dat kan fout gaan. Niet elk bord is vastgelegd en sommige waarnemingen zijn jaren oud. Bij een tijdslimiet leg je ook je parkeerschijf neer. Afstanden zijn hemelsbreed.<br>
 Borden: NDW verkeersborden (E6). Postcodes en straten: PDOK / BAG. Gegevens opgehaald op <span id="datum">onbekende datum</span>; ze worden maandelijks ververst.</p>
 </main>
