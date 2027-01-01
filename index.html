@@ -55,7 +55,7 @@ a{color:inherit}
 <div id="choices"></div>
 <div id="out"></div>
 <p class="foot"><strong>Controleer altijd het bord en onderbord.</strong> Plekken op kenteken of alleen voor bezoekers, bewoners of een andere vaste groep zijn weggefilterd op basis van de tekst en de afbeelding van het bord; dat kan fout gaan. Niet elk bord is vastgelegd en sommige waarnemingen zijn jaren oud. Bij een tijdslimiet leg je ook je parkeerschijf neer. Afstanden zijn hemelsbreed.<br>
-Borden: NDW verkeersborden (E6). Postcodes en straten: PDOK / BAG. Gegevens opgehaald op <span id="datum">onbekende datum</span>; ze worden maandelijks ververst.</p>
+Borden: NDW verkeersborden (E6). Amsterdam: ook parkeervakken van de gemeente. Postcodes en straten: PDOK / BAG. Gegevens opgehaald op <span id="datum">onbekende datum</span>; ze worden maandelijks ververst.</p>
 </main>
 <script>
 const $=i=>document.getElementById(i);
@@ -149,7 +149,7 @@ function locate(me){
 async function show(spots,points,label,exact,origin){
   const rank=list=>list.map(s=>{const at=[s[0],s[1]];let d=1e12,to;
     for(const p of points){const x=dist(p,at);if(x<d){d=x;to=p}}
-    return {at,d,to,road:s[2],town:s[3],note:s[4],seen:s[5],photo:s[6]}}).sort((a,b)=>a.d-b.d);
+    return {at,d,to,road:s[2],town:s[3],note:s[4],seen:s[5],photo:s[6],city:s[7]}}).sort((a,b)=>a.d-b.d);
   const ranked=rank(spots),res=ranked.slice(0,3);
   say('Dichtstbij '+label+':'+(exact?'':' Met een postcode is het nauwkeuriger.')+(origin?' De route start op '+origin.replace(', Nederland','')+'.':''));
   const out=$('out'),holder=document.createElement('div'),list=document.createElement('div');out.append(holder);
@@ -161,7 +161,8 @@ async function show(spots,points,label,exact,origin){
     const stay=duration(r);add('p',stay.text).className='stay';
     if(stay.extra)add('p','Onderbord: '+r.note);
     if(/opladen|elektrisch/i.test(r.note))add('p','Let op: alleen voor elektrische voertuigen').className='stay';
-    if(!r.photo)add('p','Niet gecontroleerd op kenteken: er is geen afbeelding van dit bord.');
+    if(r.city)add('p','Algemene plek volgens de gemeente Amsterdam.');
+    else if(!r.photo)add('p','Niet gecontroleerd op kenteken: er is geen afbeelding van dit bord.');
     if(r.seen)add('p','Bord voor het laatst waargenomen in '+r.seen+'.');
     const pos=r.at[0]+','+r.at[1],from=origin?encodeURIComponent(origin):'';
     for(const [t,u] of [['Navigeer (Google Maps)','https://www.google.com/maps/dir/?api=1&travelmode=driving&destination='+pos+(from&&'&origin='+from)],

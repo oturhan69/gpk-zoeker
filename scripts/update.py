@@ -2,6 +2,7 @@
 import collections, concurrent.futures as cf, datetime, http.client, io, json, math, os, re, threading
 import time, urllib.error, urllib.request
 from PIL import Image, ImageChops, ImageStat
+import amsterdam
 
 OUT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.makedirs(OUT + "/data", exist_ok=True)
@@ -157,6 +158,7 @@ groups = [(f["geometry"]["coordinates"], f["properties"].get("roadName") or "onb
           for f in feats if for_group(f["properties"].get("textSigns") or [])]
 near_group = lambda s: any(road == s[2] and math.hypot((s[0] - c[1]) * 111200, (s[1] - c[0]) * 68000) < 15 for c, road in groups)
 spots = [s for s in spots if s[4] not in ("", "zie de afbeelding") or not near_group(s)]
+spots = amsterdam.apply(spots, is_private)
 previous = OUT + "/data/plekken.json"
 if os.path.exists(previous):
     assert len(spots) > 0.9 * len(json.load(open(previous))), "public spots dropped more than 10%, check the source"
