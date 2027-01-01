@@ -55,7 +55,7 @@ a{color:inherit}
 <div id="choices"></div>
 <div id="out"></div>
 <p class="foot"><strong>Controleer altijd het bord en onderbord.</strong> Plekken op kenteken of alleen voor bezoekers, bewoners of een andere vaste groep zijn weggefilterd op basis van de tekst en de afbeelding van het bord; dat kan fout gaan. Niet elk bord is vastgelegd en sommige waarnemingen zijn jaren oud. Bij een tijdslimiet leg je ook je parkeerschijf neer. Afstanden zijn hemelsbreed.<br>
-Borden: NDW verkeersborden (E6). Amsterdam: ook parkeervakken van de gemeente. Postcodes en straten: PDOK / BAG. Gegevens opgehaald op <span id="datum">onbekende datum</span>; ze worden maandelijks ververst.</p>
+Borden: NDW verkeersborden (E6). Amsterdam: ook parkeervakken van de gemeente. Extra parkeerterreinen: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap-bijdragers</a>. Postcodes en straten: PDOK / BAG. Gegevens opgehaald op <span id="datum">onbekende datum</span>; ze worden maandelijks ververst.</p>
 </main>
 <script>
 const $=i=>document.getElementById(i);
@@ -161,7 +161,9 @@ async function show(spots,points,label,exact,origin){
     const stay=duration(r);add('p',stay.text).className='stay';
     if(stay.extra)add('p','Onderbord: '+r.note);
     if(/opladen|elektrisch/i.test(r.note))add('p','Let op: alleen voor elektrische voertuigen').className='stay';
-    if(r.city)add('p','Algemene plek volgens de gemeente Amsterdam.');
+    if(r.city==='ams')add('p','Algemene plek volgens de gemeente Amsterdam.');
+    else if(r.city==='osm')add('p','Parkeerterrein met gehandicaptenplaats, niet gecontroleerd').className='stay';
+    else if(r.city==='osmv')add('p','Gehandicaptenplaats uit OpenStreetMap, niet gecontroleerd').className='stay';
     else if(!r.photo)add('p','Niet gecontroleerd op kenteken: er is geen afbeelding van dit bord.');
     if(r.seen)add('p','Bord voor het laatst waargenomen in '+r.seen+'.');
     const pos=r.at[0]+','+r.at[1],from=origin?encodeURIComponent(origin):'';

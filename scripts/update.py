@@ -2,7 +2,7 @@
 import collections, concurrent.futures as cf, datetime, http.client, io, json, math, os, re, threading
 import time, urllib.error, urllib.request
 from PIL import Image, ImageChops, ImageStat
-import amsterdam
+import amsterdam, osm
 
 OUT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.makedirs(OUT + "/data", exist_ok=True)
@@ -160,6 +160,10 @@ near_group = lambda s: any(road == s[2] and math.hypot((s[0] - c[1]) * 111200, (
 spots = [s for s in spots if s[4] not in ("", "zie de afbeelding") or not near_group(s)]
 spots = amsterdam.apply(spots, is_private)
 previous = OUT + "/data/plekken.json"
+addresses = [(float(r["centroide_ll"][6:-1].split()[1]), float(r["centroide_ll"][6:-1].split()[0]),
+              r["straatnaam"], r["woonplaatsnaam"]) for r in rows]
+spots = osm.apply(spots, addresses, is_private, GROUP,
+                  json.load(open(previous)) if os.path.exists(previous) else [])
 if os.path.exists(previous):
     assert len(spots) > 0.9 * len(json.load(open(previous))), "public spots dropped more than 10%, check the source"
 dump("plekken", spots)
