@@ -90,6 +90,10 @@ for f in feats:
     s = [round(lat, 5), round(lon, 5), road, p.get("townName") or p.get("countyName") or "", note, seen, photo]
     spots.append(s)
     grid[cell].append(s)
+# Spots reported as private on site stay out, whatever the sign data says.
+private = json.load(open(OUT + "/scripts/prive.json"))
+is_private = lambda lat, lon: any(math.hypot((p["lat"] - lat) * 111200, (p["lon"] - lon) * 68000) < 25 for p in private)
+spots = [s for s in spots if not is_private(s[0], s[1])]
 previous = OUT + "/data/plekken.json"
 if os.path.exists(previous):
     assert len(spots) > 0.9 * len(json.load(open(previous))), "public spots dropped more than 10%, check the source"
@@ -127,6 +131,7 @@ for f in feats:
     dgrid[cell].append([lat, lon, road])
     doubt.append([round(lat, 5), round(lon, 5), road, p.get("townName") or p.get("countyName") or "",
                   text, (p.get("lastSeenOn") or "")[:4], (p.get("imageUrl") or "").rsplit("/", 1)[-1]])
+doubt = [s for s in doubt if not is_private(s[0], s[1])]
 dump("onzeker", doubt)
 print("doubtful", len(doubt), "MB", os.path.getsize(OUT + "/data/onzeker.json") / 1e6)
 dump("datum", datetime.date.today().isoformat())
