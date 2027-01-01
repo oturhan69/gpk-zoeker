@@ -65,11 +65,56 @@ def public(signs):
             return None  # KEN, VOOR, UIT, blacked-out licence plate, unreadable, free text
     return ", ".join(n for n in notes if n and not re.fullmatch(r"\d\s*x", n, re.I))
 
+# The text data often misses a licence plate that the sign picture does show. A picture of the
+# bare sign is 193 pixels high; one with a plate under it is higher. Heights are cached by picture id.
+BARE = 193
+image_id = lambda p: (p.get("imageUrl") or "").rsplit("/", 1)[-1]
+
+def jpeg_height(image):
+    url = "https://wegkenmerken.ndw.nu/api/images/" + image
+    for i in range(4):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=AGENT), timeout=30) as r:
+                head = r.read(1024)
+            at = head.index(b"\xff\xc0")
+            return int.from_bytes(head[at + 5:at + 7], "big")
+        except Exception:
+            time.sleep(2 * (i + 1))
+    return None
+
+cache_file = OUT + "/data/borden.json"
+heights = json.load(open(cache_file)) if os.path.exists(cache_file) else {}
+bare_signs = [f["properties"] for f in feats if not f["properties"].get("textSigns")]
+wanted = sorted({image_id(p) for p in bare_signs} - set(heights) - {""})
+with cf.ThreadPoolExecutor(8) as ex:
+    for image, h in zip(wanted, ex.map(jpeg_height, wanted)):
+        if h:
+            heights[image] = h
+missing = sum(1 for p in bare_signs if image_id(p) and image_id(p) not in heights)
+assert missing < 0.02 * len(bare_signs), f"could not check {missing} sign pictures"
+dump("borden", heights)
+print("bare-text signs", len(bare_signs), "heights", collections.Counter(heights.values()).most_common(8))
+
+def unchecked_or_plate(p):
+    return not p.get("textSigns") and heights.get(image_id(p)) != BARE
+
+plates = collections.defaultdict(list)  # where a picture shows something under the sign
+for f in feats:
+    p = f["properties"]
+    if not p.get("textSigns") and heights.get(image_id(p), BARE) > BARE:
+        lon, lat = f["geometry"]["coordinates"]
+        plates[(round(lat * 2000), round(lon * 1200))].append((lat, lon))
+
+def beside_plate(s):
+    c = (round(s[0] * 2000), round(s[1] * 1200))
+    return any(math.hypot((a - s[0]) * 111200, (b - s[1]) * 68000) < 5
+               for dy in (-1, 0, 1) for dx in (-1, 0, 1) for a, b in plates.get((c[0] + dy, c[1] + dx), []))
+
 spots, grid = [], collections.defaultdict(list)
 for f in feats:
     p = f["properties"]
     note = public(p.get("textSigns") or [])
-    if note is None:
+    if note is None or unchecked_or_plate(p):
         continue
     lon, lat = f["geometry"]["coordinates"]
     road = p.get("roadName") or "onbekende weg"
@@ -93,7 +138,7 @@ for f in feats:
 # Spots reported as private on site stay out, whatever the sign data says.
 private = json.load(open(OUT + "/scripts/prive.json"))
 is_private = lambda lat, lon: any(math.hypot((p["lat"] - lat) * 111200, (p["lon"] - lon) * 68000) < 25 for p in private)
-spots = [s for s in spots if not is_private(s[0], s[1])]
+spots = [s for s in spots if not is_private(s[0], s[1]) and (s[4] or not beside_plate(s))]
 previous = OUT + "/data/plekken.json"
 if os.path.exists(previous):
     assert len(spots) > 0.9 * len(json.load(open(previous))), "public spots dropped more than 10%, check the source"
@@ -112,26 +157,4 @@ dump("plaatsen", {k: sorted(v) for k, v in sorted(places.items())})
 
 print("signs", len(feats), "public spots", len(spots), "places", len(places), "files", len(os.listdir(OUT + "/data")))
 print("MB", sum(os.path.getsize(f"{OUT}/data/{f}") for f in os.listdir(OUT + "/data")) / 1e6)
-# Doubtful signs: not recognised as public, but not clearly reserved either.
-PLATE = re.compile(r"kenteken|\b(?=[A-Z0-9-]*\d)[A-Z0-9]{1,3}-[A-Z0-9]{2,3}-[A-Z0-9]{1,3}\b|x{2}-", re.I)
-doubt, dgrid = [], collections.defaultdict(list)
-for f in feats:
-    p = f["properties"]
-    signs = p.get("textSigns") or []
-    if public(signs) is not None or any(s["type"] == "KEN" or PLATE.search(s.get("text") or "") for s in signs):
-        continue
-    lon, lat = f["geometry"]["coordinates"]
-    road = p.get("roadName") or "onbekende weg"
-    close = lambda s: s[2] == road and math.hypot((s[0] - lat) * 111200, (s[1] - lon) * 68000) < 25
-    cell = (round(lat * 2000), round(lon * 1200))
-    around = [(cell[0] + dy, cell[1] + dx) for dy in (-1, 0, 1) for dx in (-1, 0, 1)]
-    if any(close(s) for c in around for s in grid.get(c, []) + dgrid.get(c, [])):
-        continue
-    text = ", ".join(s["text"].strip() for s in signs if (s.get("text") or "").strip())
-    dgrid[cell].append([lat, lon, road])
-    doubt.append([round(lat, 5), round(lon, 5), road, p.get("townName") or p.get("countyName") or "",
-                  text, (p.get("lastSeenOn") or "")[:4], (p.get("imageUrl") or "").rsplit("/", 1)[-1]])
-doubt = [s for s in doubt if not is_private(s[0], s[1])]
-dump("onzeker", doubt)
-print("doubtful", len(doubt), "MB", os.path.getsize(OUT + "/data/onzeker.json") / 1e6)
 dump("datum", datetime.date.today().isoformat())
