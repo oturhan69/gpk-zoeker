@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gehandicaptenparkeren Nederland</title>
+<meta name="claude:search" content="Zoek de dichtstbijzijnde algemene gehandicaptenparkeerplaats in Nederland. Vul een straat en plaats of een postcode in, zie de drie dichtstbijzijnde plekken en start de navigatie in Google Maps of Apple Kaarten. Invalidenparkeerplaats zoeker.">
+<style>
+:root{--bg:#fff;--fg:#14161a;--mut:#545b66;--line:#d9dde3;--dot:#b6bdc8;--acc:#0b57d0;--dest:#c5221f;--card:#f5f7fa}
+@media (prefers-color-scheme:dark){:root{--bg:#14161a;--fg:#f1f3f5;--mut:#a9b1bd;--line:#353b45;--dot:#525b69;--acc:#1c64d9;--dest:#d93a32;--card:#1e2229}}
+:root[data-theme="light"]{--bg:#fff;--fg:#14161a;--mut:#545b66;--line:#d9dde3;--dot:#b6bdc8;--acc:#0b57d0;--dest:#c5221f;--card:#f5f7fa}
+:root[data-theme="dark"]{--bg:#14161a;--fg:#f1f3f5;--mut:#a9b1bd;--line:#353b45;--dot:#525b69;--acc:#1c64d9;--dest:#d93a32;--card:#1e2229}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:18px/1.45 system-ui,sans-serif}
+main{max-width:640px;margin:0 auto;padding:16px}
+h3{font-size:18px;margin:20px 0 0}
+h1{font-size:24px;margin:4px 0 12px}
+label{display:block;font-weight:600;margin:10px 0 4px}
+input{width:100%;font:inherit;padding:12px;border:2px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg)}
+button,a.nav{font:inherit;font-weight:600;border:0;border-radius:10px;padding:12px 16px;background:var(--acc);color:#fff;cursor:pointer;text-decoration:none;display:inline-block}
+form button{margin-top:12px;width:100%}
+#msg{color:var(--mut);min-height:1.4em;margin:10px 0}
+#choices button{margin:0 8px 8px 0;background:var(--card);color:var(--fg);border:1px solid var(--line)}
+svg{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.card{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:12px;margin-top:12px}
+.card h2{font-size:19px;margin:0 0 4px}
+.card p{margin:2px 0}
+.card.unsure{border-style:dashed;background:transparent}
+.card a.nav{margin:8px 8px 0 0}
+a{color:inherit}
+.foot{color:var(--mut);font-size:14px}
+</style>
+</head>
+<body>
+<main>
+<h1>Gehandicaptenparkeren Nederland</h1>
+<form id="f">
+<p>Tik op de knop om vanaf je eigen locatie te zoeken, of vul eerst een bestemming in.</p>
+<label for="q">Straat of postcode</label>
+<input id="q" list="streets" placeholder="bijv. Voerman of 3813 VP" autocomplete="off">
+<label for="place">Plaats (niet nodig bij een postcode)</label>
+<input id="place" list="places" placeholder="bijv. Amersfoort" autocomplete="off">
+<button>Zoek parkeerplek</button>
+</form>
+<datalist id="places"></datalist><datalist id="streets"></datalist>
+<div id="msg" role="status"></div>
+<div id="choices"></div>
+<div id="out"></div>
+<p class="foot"><strong>Controleer altijd het bord en onderbord.</strong> Plekken op kenteken zijn uit de hoofdlijst gefilterd op basis van wat op het onderbord is herkend; dat kan fout gaan. Niet elk bord is vastgelegd en sommige waarnemingen zijn jaren oud. Bij een tijdslimiet leg je ook je parkeerschijf neer. Afstanden zijn hemelsbreed.<br>
+Borden: NDW verkeersborden (E6). Postcodes en straten: PDOK / BAG. Opgehaald op 1 januari 2027.</p>
+</main>
+<script>
+const $=i=>document.getElementById(i);
+const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+const K=Math.cos(52.2*Math.PI/180);
+const dist=(a,b)=>Math.hypot((a[0]-b[0])*111200,(a[1]-b[1])*111200*K);
+const ll=p=>[50+p[1]/1e5,3+p[2]/1e5];
+const cache={};
+const load=n=>cache[n]||=fetch('data/'+n+'.json').then(r=>{if(!r.ok)throw new Error(n);return r.json()}).catch(e=>{delete cache[n];throw e});
+const option=(list,v)=>{const o=document.createElement('option');o.value=v;$(list).append(o)};
+let places;
+const ready=load('plaatsen').then(p=>{places=p;Object.keys(p).forEach(n=>option('places',n))});
+ready.catch(()=>{});
+const findPlace=v=>{const k=norm(v);if(!k)return null;const n=Object.keys(places);
+  return n.find(x=>norm(x)===k)||(n.filter(x=>norm(x).startsWith(k)).length===1?n.find(x=>norm(x).startsWith(k)):null)};
+async function streetsOf(place){
+  const all={};
+  for(const c of await Promise.all(places[place].map(x=>load('pc'+x))))
+    for(const k in c){const [pl,st]=k.split('|');if(pl===place)(all[st]||=[]).push(...c[k])}
+  return all;
+}
+$('place').addEventListener('change',async()=>{
+  try{await ready;const p=findPlace($('place').value);if(!p)return;
+    const s=await streetsOf(p);$('streets').textContent='';Object.keys(s).sort().forEach(n=>option('streets',n))}catch(e){}
+});
+const choose=(list,pick)=>list.slice(0,12).forEach(n=>{const b=document.createElement('button');b.type='button';b.textContent=n;b.onclick=()=>pick(n);$('choices').append(b)});
+const say=t=>$('msg').textContent=t;
+let run=0;
+async function search(){
+  const me=++run,raw=$('q').value.trim(),where=$('place').value;
+  $('choices').textContent='';$('out').textContent='';
+  if(!raw){locate(me);return}
+  say('Bezig met zoeken…');
+  try{
+    await ready;
+    const pc=raw.match(/^(\d{4})\s*([a-z]{2})\b/i);
+    let points,label;
+    if(pc){
+      const code=pc[2].toUpperCase(),key=pc[1].slice(2)+code;
+      const chunk=await load('pc'+pc[1].slice(0,2)).catch(()=>({}));
+      for(const k in chunk){const hit=chunk[k].find(p=>p[0]===key);
+        if(hit){points=[ll(hit)];const [pl,st]=k.split('|');label=st+', '+pc[1]+' '+code+' '+pl;break}}
+      if(me!==run)return;
+      if(!points){say('Deze postcode ken ik niet.');return}
+    }else{
+      const m=raw.match(/^(.*?)(?:,\s*(.*))?$/);
+      const street=m[1].replace(/\s+\d+\s*[a-z]?([-\s]\w+)?$/i,'');
+      const typed=m[2]||where,place=findPlace(typed);
+      if(!place){
+        const k=norm(typed);
+        say(k?'Welke plaats bedoel je?':'Vul ook de plaats in.');
+        if(k)choose(Object.keys(places).filter(x=>norm(x).includes(k)),n=>{$('place').value=n;$('q').value=street;search()});
+        return}
+      const all=await streetsOf(place);if(me!==run)return;
+      const k=norm(street);let hit=Object.keys(all).filter(n=>norm(n)===k);
+      if(!hit.length)hit=Object.keys(all).filter(n=>norm(n).includes(k));
+      if(hit.length!==1){
+        say(hit.length?'Welke straat bedoel je?':'Deze straat ken ik niet in '+place+'.');
+        choose(hit,n=>{$('q').value=n;$('place').value=place;search()});return}
+      points=all[hit[0]].map(ll);label=hit[0]+', '+place;
+    }
+    const [spots,doubt]=await Promise.all([load('plekken'),load('onzeker')]);if(me!==run)return;
+    show(spots,doubt,points,label,!!pc);
+  }catch(e){if(me===run)say('De gegevens konden niet geladen worden. Controleer je verbinding en probeer opnieuw.')}
+}
+function locate(me){
+  const fail=t=>{if(me===run)say(t+' Vul een straat of postcode in.')};
+  if(!navigator.geolocation){fail('Je locatie is hier niet beschikbaar.');return}
+  say('Je locatie wordt bepaald…');
+  navigator.geolocation.getCurrentPosition(async g=>{
+    if(me!==run)return;
+    try{
+      const [spots,doubt]=await Promise.all([load('plekken'),load('onzeker')]);
+      if(me===run)show(spots,doubt,[[g.coords.latitude,g.coords.longitude]],'je locatie',true);
+    }catch(e){fail('De gegevens konden niet geladen worden.')}
+  },e=>fail(e.code===1?'Je hebt geen toestemming gegeven voor je locatie.':'Je locatie kon niet worden bepaald.'),
+  {enableHighAccuracy:true,timeout:15000,maximumAge:30000});
+}
+async function show(spots,doubt,points,label,exact){
+  const rank=list=>list.map(s=>{const at=[s[0],s[1]];let d=1e12,to;
+    for(const p of points){const x=dist(p,at);if(x<d){d=x;to=p}}
+    return {at,d,to,road:s[2],town:s[3],note:s[4],seen:s[5],photo:s[6]}}).sort((a,b)=>a.d-b.d);
+  const res=rank(spots).slice(0,3);
+  // Only doubtful signs that are closer than the third public spot are worth a look.
+  const maybe=rank(doubt).filter(r=>r.d<res[res.length-1].d).slice(0,3);
+  say('Dichtstbij '+label+':'+(exact?'':' Met een postcode is het nauwkeuriger.'));
+  const out=$('out'),holder=document.createElement('div');out.append(holder);
+  const card=(r,tag,unsure)=>{
+    const c=document.createElement('div');c.className=unsure?'card unsure':'card';
+    const add=(t,txt)=>{const e=document.createElement(t);e.textContent=txt;c.append(e);return e};
+    add('h2',tag+'. '+r.road+(r.town?', '+r.town:''));
+    add('p','± '+(r.d<1000?Math.round(r.d/10)*10+' m':(r.d/1000).toFixed(1).replace('.',',')+' km')+' hemelsbreed');
+    if(unsure)add('p','Onzeker, mogelijk op kenteken. Parkeer hier alleen als het bord dat toestaat.');
+    if(r.note)add('p',(unsure?'Herkende tekst: ':'Onderbord: ')+r.note);
+    if(r.seen)add('p','Bord voor het laatst waargenomen in '+r.seen+'.');
+    const pos=r.at[0]+','+r.at[1];
+    for(const [t,u] of [['Navigeer (Google Maps)','https://www.google.com/maps/dir/?api=1&travelmode=driving&destination='+pos],
+                        ['Apple Kaarten','https://maps.apple.com/?dirflg=d&daddr='+pos]]){
+      const a=add('a',t);a.className='nav';a.href=u;a.target='_blank';a.rel='noopener'}
+    if(r.photo){const p=add('p',''),a=document.createElement('a');a.href='https://wegkenmerken.ndw.nu/api/images/'+r.photo;a.target='_blank';a.rel='noopener';a.textContent='Bekijk de foto van het bord';p.append(a)}
+    out.append(c);
+  };
+  res.forEach((r,i)=>card(r,String(i+1),false));
+  if(maybe.length){
+    const h=document.createElement('h3');h.textContent='Dichtbij, maar onzeker';out.append(h);
+    maybe.forEach((r,i)=>card(r,'ABC'[i],true));
+  }
+  if(res[0].d<3000){
+    const near=res.filter(r=>r.d<3000),mine=run;
+    const extra=maybe.filter(r=>r.d<3000);
+    const chunk=await streetsNear(near[0].to);
+    if(mine===run)holder.append(draw(near,extra,near[0].to,label,chunk));
+  }
+}
+async function streetsNear(pt){
+  // The sketch uses the postcode files already loaded for this search.
+  const merged={};
+  for(const n in cache){if(!/^pc\d\d$/.test(n))continue;Object.assign(merged,await cache[n])}
+  return merged;
+}
+function draw(res,maybe,dest,label,streets){
+  const pts=[dest,...res.map(r=>r.at),...maybe.map(r=>r.at)];
+  const X=p=>p[1]*K*111200,Y=p=>-p[0]*111200;
+  const x0=Math.min(...pts.map(X)),x1=Math.max(...pts.map(X)),y0=Math.min(...pts.map(Y)),y1=Math.max(...pts.map(Y));
+  const w=Math.max(x1-x0+160,(y1-y0+160)*4/3,360),h=w*3/4,vx=(x0+x1)/2-w/2,vy=(y0+y1)/2-h/2,u=w/600;
+  const NS='http://www.w3.org/2000/svg',svg=document.createElementNS(NS,'svg');
+  svg.setAttribute('viewBox','0 0 '+w+' '+h);svg.setAttribute('role','img');
+  svg.setAttribute('aria-label','Schets van de ligging van de plekken ten opzichte van '+label+'; het noorden is boven');
+  const el=(t,a,txt)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(txt)e.textContent=txt;svg.append(e)};
+  const P=p=>[X(p)-vx,Y(p)-vy],texts=[],names=[];
+  for(const k in streets){
+    const inside=streets[k].map(p=>P(ll(p))).filter(([x,y])=>x>0&&x<w&&y>0&&y<h);
+    inside.forEach(([x,y])=>el('circle',{cx:x,cy:y,r:4*u,fill:'var(--dot)'}));
+    if(inside.length)names.push([inside.length,k.split('|')[1],inside[Math.floor(inside.length/2)]]);
+  }
+  for(const [,n,m] of names.sort((a,b)=>b[0]-a[0])){
+    if(m[0]>60*u&&m[0]<w-60*u&&m[1]>20*u&&texts.every(t=>Math.abs(t[0]-m[0])>110*u||Math.abs(t[1]-m[1])>22*u)){
+      texts.push(m);el('text',{x:m[0],y:m[1],'font-size':13*u,fill:'var(--mut)','text-anchor':'middle'},n)}
+  }
+  const pin=(p,col,t)=>{const [x,y]=P(p);el('circle',{cx:x,cy:y,r:14*u,fill:col,stroke:'#fff','stroke-width':3*u});
+    el('text',{x,y:y+5*u,'font-size':15*u,'font-weight':700,fill:'#fff','text-anchor':'middle'},t)};
+  maybe.forEach((r,i)=>pin(r.at,'#6b7280','ABC'[i]));
+  pin(dest,'var(--dest)','★');
+  for(let i=res.length-1;i>=0;i--)pin(res[i].at,'var(--acc)',String(i+1));
+  return svg;
+}
+$('f').addEventListener('submit',e=>{e.preventDefault();search()});
+const hot=window.claude?.hot;
+hot?.snapshot(()=>({q:$('q').value,p:$('place').value}));
+const start=d=>{if(d?.q){$('q').value=d.q;$('place').value=d.p||'';search()}};
+hot?.ready?hot.ready(start):start(hot?.data);
+</script>
+</body>
+</html>
