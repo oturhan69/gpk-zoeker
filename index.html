@@ -26,6 +26,7 @@ svg{width:100%;height:auto;display:block;border:1px solid var(--line);border-rad
 .card h2{font-size:19px;margin:0 0 4px}
 .card p{margin:2px 0}
 .card.unsure{border-style:dashed;background:transparent}
+button.more{width:100%;margin-top:12px}
 .card a.nav{margin:8px 8px 0 0}
 a{color:inherit}
 .foot{color:var(--mut);font-size:14px}
@@ -130,11 +131,11 @@ async function show(spots,doubt,points,label,exact){
   const rank=list=>list.map(s=>{const at=[s[0],s[1]];let d=1e12,to;
     for(const p of points){const x=dist(p,at);if(x<d){d=x;to=p}}
     return {at,d,to,road:s[2],town:s[3],note:s[4],seen:s[5],photo:s[6]}}).sort((a,b)=>a.d-b.d);
-  const res=rank(spots).slice(0,3);
+  const ranked=rank(spots),res=ranked.slice(0,3);
   // Only doubtful signs that are closer than the third public spot are worth a look.
   const maybe=rank(doubt).filter(r=>r.d<res[res.length-1].d).slice(0,3);
   say('Dichtstbij '+label+':'+(exact?'':' Met een postcode is het nauwkeuriger.'));
-  const out=$('out'),holder=document.createElement('div');out.append(holder);
+  const out=$('out'),holder=document.createElement('div'),list=document.createElement('div');out.append(holder);
   const card=(r,tag,unsure)=>{
     const c=document.createElement('div');c.className=unsure?'card unsure':'card';
     const add=(t,txt)=>{const e=document.createElement(t);e.textContent=txt;c.append(e);return e};
@@ -148,18 +149,25 @@ async function show(spots,doubt,points,label,exact){
                         ['Apple Kaarten','https://maps.apple.com/?dirflg=d&daddr='+pos]]){
       const a=add('a',t);a.className='nav';a.href=u;a.target='_blank';a.rel='noopener'}
     if(r.photo){const p=add('p',''),a=document.createElement('a');a.href='https://wegkenmerken.ndw.nu/api/images/'+r.photo;a.target='_blank';a.rel='noopener';a.textContent='Bekijk de foto van het bord';p.append(a)}
-    out.append(c);
+    return c;
   };
-  res.forEach((r,i)=>card(r,String(i+1),false));
+  res.forEach((r,i)=>list.append(card(r,String(i+1),false)));
+  const more=document.createElement('button');more.type='button';more.className='more';more.textContent='Bezet? Toon de volgende plek';
+  let redraw=()=>{};
+  more.onclick=()=>{
+    const r=ranked[res.length];res.push(r);
+    const c=card(r,String(res.length),false);list.append(c);redraw();c.scrollIntoView({behavior:'smooth',block:'start'});
+    if(res.length>=ranked.length)more.remove();
+  };
+  out.append(list,more);
   if(maybe.length){
     const h=document.createElement('h3');h.textContent='Dichtbij, maar onzeker';out.append(h);
-    maybe.forEach((r,i)=>card(r,'ABC'[i],true));
+    maybe.forEach((r,i)=>out.append(card(r,'ABC'[i],true)));
   }
   if(res[0].d<3000){
-    const near=res.filter(r=>r.d<3000),mine=run;
-    const extra=maybe.filter(r=>r.d<3000);
-    const chunk=await streetsNear(near[0].to);
-    if(mine===run)holder.append(draw(near,extra,near[0].to,label,chunk));
+    const mine=run,chunk=await streetsNear(res[0].to);
+    redraw=()=>holder.replaceChildren(draw(res.filter(r=>r.d<3000),maybe.filter(r=>r.d<3000),res[0].to,label,chunk));
+    if(mine===run)redraw();
   }
 }
 async function streetsNear(pt){
