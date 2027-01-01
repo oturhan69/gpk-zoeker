@@ -31,6 +31,7 @@ svg{width:100%;height:auto;display:block;border:1px solid var(--line);border-rad
 .card{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:12px;margin-top:12px}
 .card h2{font-size:19px;margin:0 0 4px}
 .card p{margin:2px 0}
+.card p.stay{font-weight:700}
 button.more{width:100%;margin-top:12px}
 .card a.nav{margin:8px 8px 0 0}
 a{color:inherit}
@@ -83,6 +84,17 @@ $('place').addEventListener('change',async()=>{
 });
 const choose=(list,pick)=>list.slice(0,12).forEach(n=>{const b=document.createElement('button');b.type='button';b.textContent=n;b.onclick=()=>pick(n);$('choices').append(b)});
 const say=t=>$('msg').textContent=t;
+const LIMIT=/(?:max(?:imaal|imale)?\.?\s*(?:parkeerduur)?\s*:?\s*|^\s*)(\d+(?:[.,]\d+)?)\s*(uur|u\b|h\b|hr\b|min)/i;
+// What the sign says about how long you may stay, and whether the sub-sign text adds anything to that.
+function duration(r){
+  if(r.note==='zie de afbeelding')return {text:'Bekijk de afbeelding voor een eventuele tijdslimiet',extra:false};
+  const m=r.note.match(LIMIT);
+  if(m)return {text:'Maximaal '+m[1]+(/min/i.test(m[2])?' minuten':' uur')+' (leg je parkeerschijf neer)',
+               extra:r.note.replace(m[0],'').replace(/[\s.,;]/g,'')!==''};
+  if(!r.photo)return {text:'Tijdslimiet onbekend, controleer het bord',extra:!!r.note};
+  if(!r.note||/^(algemee?n|\d\s*x)$/i.test(r.note))return {text:'Geen tijdslimiet op het bord',extra:!!r.note};
+  return {text:'Geen maximale duur herkend, lees het onderbord',extra:true};
+}
 let run=0;
 async function search(){
   const me=++run,raw=$('q').value.trim(),where=$('place').value;
@@ -146,7 +158,8 @@ async function show(spots,points,label,exact,origin){
     const add=(t,txt)=>{const e=document.createElement(t);e.textContent=txt;c.append(e);return e};
     add('h2',tag+'. '+r.road+(r.town?', '+r.town:''));
     add('p','± '+(r.d<1000?Math.round(r.d/10)*10+' m':(r.d/1000).toFixed(1).replace('.',',')+' km')+' hemelsbreed');
-    if(r.note)add('p','Onderbord: '+r.note);
+    const stay=duration(r);add('p',stay.text).className='stay';
+    if(stay.extra)add('p','Onderbord: '+r.note);
     if(!r.photo)add('p','Niet gecontroleerd op kenteken: er is geen afbeelding van dit bord.');
     if(r.seen)add('p','Bord voor het laatst waargenomen in '+r.seen+'.');
     const pos=r.at[0]+','+r.at[1],from=origin?encodeURIComponent(origin):'';

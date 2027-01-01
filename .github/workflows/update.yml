@@ -23,6 +23,7 @@ jobs:
           git add data
           git diff --cached --quiet && exit 0
           git commit -m "Maandelijkse verversing van de gegevens"
+          git pull --rebase
           git push
           # A push made by a workflow does not rebuild Pages by itself.
           gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
