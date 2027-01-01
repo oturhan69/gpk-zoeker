@@ -5,7 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Gehandicaptenparkeren Nederland</title>
 <meta name="claude:search" content="Zoek de dichtstbijzijnde algemene gehandicaptenparkeerplaats in Nederland. Vul een straat en plaats of een postcode in, zie de drie dichtstbijzijnde plekken en start de navigatie in Google Maps of Apple Kaarten. Invalidenparkeerplaats zoeker.">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <style>
+.map{height:340px;border:1px solid var(--line);border-radius:12px;z-index:0}
+.pin{display:flex;align-items:center;justify-content:center;border:3px solid #fff;border-radius:50%;color:#fff;font:700 15px system-ui,sans-serif;box-shadow:0 1px 4px #0006}
 :root{--bg:#fff;--fg:#14161a;--mut:#545b66;--line:#d9dde3;--dot:#b6bdc8;--acc:#0b57d0;--dest:#c5221f;--card:#f5f7fa}
 @media (prefers-color-scheme:dark){:root{--bg:#14161a;--fg:#f1f3f5;--mut:#a9b1bd;--line:#353b45;--dot:#525b69;--acc:#1c64d9;--dest:#d93a32;--card:#1e2229}}
 :root[data-theme="light"]{--bg:#fff;--fg:#14161a;--mut:#545b66;--line:#d9dde3;--dot:#b6bdc8;--acc:#0b57d0;--dest:#c5221f;--card:#f5f7fa}
@@ -165,43 +169,26 @@ async function show(spots,doubt,points,label,exact){
     const h=document.createElement('h3');h.textContent='Dichtbij, maar onzeker';out.append(h);
     maybe.forEach((r,i)=>out.append(card(r,'ABC'[i],true)));
   }
-  if(res[0].d<3000){
-    const mine=run,chunk=await streetsNear(res[0].to);
-    redraw=()=>holder.replaceChildren(draw(res.filter(r=>r.d<3000),maybe.filter(r=>r.d<3000),res[0].to,label,chunk));
-    if(mine===run)redraw();
-  }
+  redraw=()=>draw(holder,res,maybe,res[0].to,label);
+  redraw();
 }
-async function streetsNear(pt){
-  // The sketch uses the postcode files already loaded for this search.
-  const merged={};
-  for(const n in cache){if(!/^pc\d\d$/.test(n))continue;Object.assign(merged,await cache[n])}
-  return merged;
-}
-function draw(res,maybe,dest,label,streets){
-  const pts=[dest,...res.map(r=>r.at),...maybe.map(r=>r.at)];
-  const X=p=>p[1]*K*111200,Y=p=>-p[0]*111200;
-  const x0=Math.min(...pts.map(X)),x1=Math.max(...pts.map(X)),y0=Math.min(...pts.map(Y)),y1=Math.max(...pts.map(Y));
-  const w=Math.max(x1-x0+160,(y1-y0+160)*4/3,360),h=w*3/4,vx=(x0+x1)/2-w/2,vy=(y0+y1)/2-h/2,u=w/600;
-  const NS='http://www.w3.org/2000/svg',svg=document.createElementNS(NS,'svg');
-  svg.setAttribute('viewBox','0 0 '+w+' '+h);svg.setAttribute('role','img');
-  svg.setAttribute('aria-label','Schets van de ligging van de plekken ten opzichte van '+label+'; het noorden is boven');
-  const el=(t,a,txt)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(txt)e.textContent=txt;svg.append(e)};
-  const P=p=>[X(p)-vx,Y(p)-vy],texts=[],names=[];
-  for(const k in streets){
-    const inside=streets[k].map(p=>P(ll(p))).filter(([x,y])=>x>0&&x<w&&y>0&&y<h);
-    inside.forEach(([x,y])=>el('circle',{cx:x,cy:y,r:4*u,fill:'var(--dot)'}));
-    if(inside.length)names.push([inside.length,k.split('|')[1],inside[Math.floor(inside.length/2)]]);
-  }
-  for(const [,n,m] of names.sort((a,b)=>b[0]-a[0])){
-    if(m[0]>60*u&&m[0]<w-60*u&&m[1]>20*u&&texts.every(t=>Math.abs(t[0]-m[0])>110*u||Math.abs(t[1]-m[1])>22*u)){
-      texts.push(m);el('text',{x:m[0],y:m[1],'font-size':13*u,fill:'var(--mut)','text-anchor':'middle'},n)}
-  }
-  const pin=(p,col,t)=>{const [x,y]=P(p);el('circle',{cx:x,cy:y,r:14*u,fill:col,stroke:'#fff','stroke-width':3*u});
-    el('text',{x,y:y+5*u,'font-size':15*u,'font-weight':700,fill:'#fff','text-anchor':'middle'},t)};
-  maybe.forEach((r,i)=>pin(r.at,'#6b7280','ABC'[i]));
-  pin(dest,'var(--dest)','★');
-  for(let i=res.length-1;i>=0;i--)pin(res[i].at,'var(--acc)',String(i+1));
-  return svg;
+let map;
+function draw(holder,res,maybe,dest,label){
+  if(map){map.remove();map=null}
+  holder.textContent='';
+  if(!window.L)return; // the map library did not load; the list still works
+  const box=document.createElement('div');box.className='map';
+  box.setAttribute('aria-label','Kaart met '+label+' en de dichtstbijzijnde plekken');
+  holder.append(box);
+  map=L.map(box,{scrollWheelZoom:false});
+  L.tileLayer('https://service.pdok.nl/brt/achtergrondkaart/wmts/v2_0/standaard/EPSG:3857/{z}/{x}/{y}.png',
+    {maxZoom:19,attribution:'Kaart: Kadaster / PDOK'}).addTo(map);
+  const pin=(at,col,text,z)=>L.marker(at,{zIndexOffset:z,title:text,
+    icon:L.divIcon({className:'',iconSize:[30,30],html:'<div class="pin" style="width:30px;height:30px;background:'+col+'">'+text+'</div>'})}).addTo(map);
+  maybe.forEach((r,i)=>pin(r.at,'#6b7280','ABC'[i],0));
+  res.forEach((r,i)=>pin(r.at,'#0b57d0',String(i+1),100-i));
+  pin(dest,'#c5221f','★',200);
+  map.fitBounds([dest,...res.map(r=>r.at),...maybe.map(r=>r.at)],{padding:[30,30],maxZoom:18});
 }
 $('f').addEventListener('submit',e=>{e.preventDefault();search()});
 const hot=window.claude?.hot;
