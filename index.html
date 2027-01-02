@@ -68,7 +68,8 @@ a{color:inherit}
 <button type="button" id="share" class="share">Deel deze app</button>
 <div id="shared" role="status"></div>
 <p class="foot"><strong>Controleer altijd het bord en onderbord.</strong> Plekken op kenteken of alleen voor bezoekers, bewoners of een andere vaste groep zijn weggefilterd op basis van de tekst en de afbeelding van het bord; dat kan fout gaan. Niet elk bord is vastgelegd en sommige waarnemingen zijn jaren oud. Bij een tijdslimiet leg je ook je parkeerschijf neer. Afstanden zijn hemelsbreed.<br>
-Borden: NDW verkeersborden (E6). Amsterdam: ook parkeervakken van de gemeente. Extra parkeerterreinen: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap-bijdragers</a>. Postcodes en straten: PDOK / BAG. Namen en omschrijvingen worden opgezocht bij OpenStreetMap (Photon en Nominatim); wat je intikt gaat dan daarheen. Gegevens opgehaald op <span id="datum">onbekende datum</span>; ze worden maandelijks ververst.</p>
+Borden: NDW verkeersborden (E6). Amsterdam: ook parkeervakken van de gemeente. Extra parkeerterreinen: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap-bijdragers</a>. Postcodes en straten: PDOK / BAG. Namen en omschrijvingen worden opgezocht bij OpenStreetMap (Photon en Nominatim); wat je intikt gaat dan daarheen. Gegevens opgehaald op <span id="datum">onbekende datum</span>; ze worden maandelijks ververst.<br>
+Bezoeken worden zonder cookies geteld met <a href="https://www.goatcounter.com/help/privacy" target="_blank" rel="noopener">GoatCounter</a>. Je locatie en wat je intikt gaan niet naar de teller.</p>
 </main>
 <script>
 const $=i=>document.getElementById(i);
@@ -295,5 +296,6 @@ hot?.snapshot(()=>({q:$('q').value,p:$('place').value}));
 const start=d=>{if(d?.q){$('q').value=d.q;$('place').value=d.p||'';search()}};
 hot?.ready?hot.ready(start):start(hot?.data);
 </script>
+<script data-goatcounter="https://gpk-zoeker.goatcounter.com/count" async src="https://gc.zgo.at/count.v5.js" crossorigin="anonymous" integrity="sha384-atnOLvQb9t+jTSipvd75X2yginT4PjVbqDdlJAmxMm+wYElFmeR6EmLP5bYeoRVQ"></script>
 </body>
 </html>
