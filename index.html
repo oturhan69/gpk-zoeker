@@ -33,6 +33,8 @@ svg{width:100%;height:auto;display:block;border:1px solid var(--line);border-rad
 .card p{margin:2px 0}
 .card p.stay{font-weight:700}
 button.more{width:100%;margin-top:12px}
+button.share{width:100%;margin-top:20px;background:var(--card);color:var(--fg);border:1px solid var(--line)}
+#shared{min-height:1.4em;margin:6px 0;color:var(--mut);overflow-wrap:anywhere;user-select:all}
 .card a.nav{margin:8px 8px 0 0}
 a{color:inherit}
 .foot{color:var(--mut);font-size:14px}
@@ -54,6 +56,8 @@ a{color:inherit}
 <div id="msg" role="status"></div>
 <div id="choices"></div>
 <div id="out"></div>
+<button type="button" id="share" class="share">Deel deze app</button>
+<div id="shared" role="status"></div>
 <p class="foot"><strong>Controleer altijd het bord en onderbord.</strong> Plekken op kenteken of alleen voor bezoekers, bewoners of een andere vaste groep zijn weggefilterd op basis van de tekst en de afbeelding van het bord; dat kan fout gaan. Niet elk bord is vastgelegd en sommige waarnemingen zijn jaren oud. Bij een tijdslimiet leg je ook je parkeerschijf neer. Afstanden zijn hemelsbreed.<br>
 Borden: NDW verkeersborden (E6). Amsterdam: ook parkeervakken van de gemeente. Extra parkeerterreinen: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap-bijdragers</a>. Postcodes en straten: PDOK / BAG. Namen en omschrijvingen worden opgezocht bij OpenStreetMap (Photon en Nominatim); wat je intikt gaat dan daarheen. Gegevens opgehaald op <span id="datum">onbekende datum</span>; ze worden maandelijks ververst.</p>
 </main>
@@ -265,6 +269,18 @@ function draw(holder,res,dest,label){
 }
 $('f').addEventListener('submit',e=>{e.preventDefault();search()});
 $('vanaf').addEventListener('change',()=>{if($('out').firstChild&&$('q').value.trim())search()});
+// The phone's own share menu where there is one, otherwise the link is copied.
+$('share').addEventListener('click',async()=>{
+  const url=location.origin+location.pathname;
+  const text='Heb je een gehandicaptenparkeerkaart? Met deze gratis app vind je de dichtstbijzijnde gehandicaptenparkeerplaats. Controleer altijd het bord ter plaatse.';
+  $('shared').textContent='';
+  if(navigator.share){
+    try{await navigator.share({title:document.title,text,url});return}
+    catch(e){if(e.name==='AbortError')return} // the user closed the menu
+  }
+  try{await navigator.clipboard.writeText(text+' '+url);$('shared').textContent='Gekopieerd. Plak het in een bericht.'}
+  catch(e){$('shared').textContent=url}
+});
 const hot=window.claude?.hot;
 hot?.snapshot(()=>({q:$('q').value,p:$('place').value}));
 const start=d=>{if(d?.q){$('q').value=d.q;$('place').value=d.p||'';search()}};
