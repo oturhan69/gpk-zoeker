@@ -55,9 +55,9 @@ a{color:inherit}
 <form id="f">
 <p>Vind de dichtstbijzijnde gehandicaptenparkeerplaats in Nederland. Tik op de knop om vanaf je eigen locatie te zoeken, of vul eerst een bestemming in.</p>
 <label for="q">Straat, postcode of naam</label>
-<input id="q" list="streets" placeholder="bijv. Voerman of Bijenkorf Utrecht" autocomplete="off">
+<input id="q" list="streets" placeholder="bijv. Marktplein of Centrum Almere" autocomplete="off">
 <label for="place">Plaats (alleen nodig bij een straat)</label>
-<input id="place" list="places" placeholder="bijv. Amersfoort" autocomplete="off">
+<input id="place" list="places" placeholder="bijv. Utrecht" autocomplete="off">
 <label class="check"><input type="checkbox" id="vanaf"> Gebruik dit adres als startpunt van de route</label>
 <button>Zoek parkeerplek</button>
 </form>
@@ -124,7 +124,7 @@ async function nominatim(q){
     return {at:[+x.lat,+x.lon],name:x.name||x.display_name.split(',')[0],street:a.road||'',town:a.city||a.town||a.village||'',
             towns:[a.city,a.town,a.village,a.suburb,a.municipality].filter(Boolean)}});
 }
-// "bijenkorf utrecht" -> name "bijenkorf" in the town Utrecht.
+// "stadhuis utrecht" -> name "stadhuis" in the town Utrecht.
 function splitPlace(text,field){
   const w=text.split(/[\s,]+/);
   for(let n=Math.min(3,w.length-1);n>0;n--){
@@ -138,7 +138,7 @@ const bare=t=>norm(t.replace(/^(de|het)\s+/i,''));
 async function lookup(text,field){
   let [name,place]=splitPlace(text,field),failed=false,elsewhere=[];
   name=name.replace(/\bq[\s-]*park\b/i,'q-park');
-  const tries=[name];if(/eij/i.test(name))tries.push(name.replace(/eij/gi,'ij')); // "beijenkorf"
+  const tries=[name];if(/eij/i.test(name))tries.push(name.replace(/eij/gi,'ij')); // spelling eij / ij
   const pick=(list,t)=>{
     const exact=list.filter(x=>bare(x.name)===bare(t));
     if(exact.length&&exact.every(x=>dist(x.at,exact[0].at)<300))list=[exact[0]];
